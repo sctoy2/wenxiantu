@@ -116,7 +116,7 @@ html, body {
 }
 
 .realm-badge { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; font-weight: bold; }
-.tag { padding: 2px 6px; border-radius: 3px; font-size: 11px; background: #394457; color: #fff; }
+.tag { padding: 2px 6px; border-radius: 3px; font-size: 11px; background: #394457; color: #fff; white-space: nowrap; flex-shrink: 0; }
 .tag.mortal { background: #5a6270; }
 .tag.mage { background: #1d4ed8; color: #dbeafe; }
 .tag.sword { background: #1e7f76; color: #c4fff6; }
@@ -714,8 +714,14 @@ body.touch-mode .hud-bottom {
   max-width: calc(100vw - 320px);
 }
 
-/* 手机竖屏 / 小屏设备（宽 <= 760px） */
+/* 手机竖屏 / 小屏设备（宽 <= 760px）：全屏铺满画布 + 轻量化半透明 HUD */
 @media (max-width: 760px) {
+  #game-canvas {
+    width: 100vw;
+    height: 100dvh;
+    border: none;
+    box-shadow: none;
+  }
   .overlay {
     padding: 8px;
     align-items: flex-start;
@@ -753,20 +759,28 @@ body.touch-mode .hud-bottom {
     gap: 6px;
   }
 
-  /* 手机竖屏 HUD 紧凑排版，避免遮挡中间战场 */
+  /* 手机竖屏轻量半透明 HUD，不遮挡战场 */
   #hud {
     padding: max(6px, env(safe-area-inset-top)) 6px 6px;
   }
   .hud-top-left {
     top: max(6px, env(safe-area-inset-top));
     left: 6px;
-    width: min(192px, 50vw);
+    width: min(198px, 53vw);
     padding: 5px 7px;
+    background: rgba(11, 15, 23, 0.72);
   }
   .realm-badge {
     font-size: 11px;
     margin-bottom: 4px;
     gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  #hud-realm-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .bar-row {
     gap: 4px;
@@ -775,15 +789,9 @@ body.touch-mode .hud-bottom {
   }
   .bar-label { width: 22px; }
   .bar-track { height: 7px; }
-  .bar-num { width: 52px; font-size: 9px; }
-  .tri-stats { gap: 3px; margin-top: 3px; }
-  .stat-pill { font-size: 9.5px; padding: 2px 2px; }
-  .def-strip {
-    margin-top: 3px;
-    font-size: 9px;
-    padding: 2px 4px;
-    flex-wrap: wrap;
-    gap: 2px 6px;
+  .bar-num { width: 48px; font-size: 9px; }
+  .tri-stats, .def-strip {
+    display: none;
   }
   .buff-strip { margin-top: 3px; }
   .buff-pill { font-size: 9px; padding: 1px 4px; }
@@ -791,32 +799,35 @@ body.touch-mode .hud-bottom {
   .hud-top-right {
     top: max(6px, env(safe-area-inset-top));
     right: 6px;
-    max-width: calc(50vw - 14px);
+    max-width: calc(46vw - 8px);
     gap: 4px;
   }
   .hud-top-right .pill-small {
     font-size: 10px;
     padding: 2px 5px;
+    background: rgba(11, 15, 23, 0.72);
   }
   .hud-top-right .hud-btn {
     font-size: 10px;
     padding: 4px 6px;
+    background: rgba(20, 27, 40, 0.78);
   }
   .cta-btn {
     font-size: 11px;
     padding: 6px 8px;
-    max-width: 46vw;
+    max-width: 45vw;
     text-align: left;
   }
 
   #boss-hud, #realm-hud {
-    top: auto;
-    bottom: 205px;
+    top: max(92px, calc(env(safe-area-inset-top) + 86px));
+    bottom: auto;
     width: 88vw;
+    background: rgba(16, 12, 24, 0.8);
   }
 
   body.touch-mode .hud-bottom {
-    bottom: 190px;
+    bottom: max(172px, calc(env(safe-area-inset-bottom) + 166px));
     left: 6px;
     right: 6px;
     transform: none;
@@ -826,23 +837,35 @@ body.touch-mode .hud-bottom {
     pointer-events: auto;
   }
   body.touch-mode .slot.weapon-slot {
-    min-width: 118px;
+    min-width: 110px;
+    padding: 4px 6px;
+    background: rgba(11, 15, 23, 0.72);
+  }
+  body.touch-mode .auto-spells-wrap {
+    background: rgba(11, 15, 23, 0.65);
     padding: 4px 6px;
   }
   body.touch-mode .spell-chip {
-    min-width: 68px;
+    min-width: 64px;
     padding: 3px 5px;
     font-size: 9.5px;
   }
   #banner-toast {
-    bottom: 248px;
-    max-width: 92vw;
+    top: 32%;
+    bottom: auto;
+    max-width: 90vw;
     padding: 7px 12px;
   }
 }
 
-/* 手机横屏（高 <= 500px）紧凑适配 */
+/* 手机横屏（高 <= 500px）紧凑适配：同样铺满全屏 */
 @media (max-height: 500px) and (pointer: coarse) {
+  #game-canvas {
+    width: 100vw;
+    height: 100dvh;
+    border: none;
+    box-shadow: none;
+  }
   .hud-top-left {
     top: 4px;
     left: max(6px, env(safe-area-inset-left));
