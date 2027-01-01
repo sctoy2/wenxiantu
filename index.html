@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>问仙途 · 像素修仙肉鸽 v1.5（佩饰掉落 · 器韵 · 极境华服 · 十阶品质）</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="480" height="270"></canvas>
+
+    <!-- ==================== 战斗 HUD ==================== -->
+    <div id="hud" class="hidden">
+    <div id="low-hp-vignette" class="hidden"></div>
+      <div class="hud-top-left">
+        <div class="realm-badge">
+          <span id="hud-path-tag" class="tag mortal">凡人</span>
+          <span id="hud-realm-text">凡胎未入道</span>
+          <span id="hud-dao-grade" class="dao-grade hidden"></span>
+        </div>
+
+        <div class="bar-row">
+          <span class="bar-label hp">气血</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div>
+          <span id="val-hp" class="bar-num">175/175</span>
+        </div>
+
+        <div class="bar-row" id="row-mp">
+          <span class="bar-label mp">灵力</span>
+          <div class="bar-track"><div id="bar-mp" class="bar-fill mp"></div></div>
+          <span id="val-mp" class="bar-num locked">未觉醒</span>
+        </div>
+
+        <div class="bar-row">
+          <span class="bar-label xp" id="label-xp">积气</span>
+          <div class="bar-track"><div id="bar-xp" class="bar-fill xp"></div></div>
+          <span id="val-xp" class="bar-num">0/45</span>
+        </div>
+
+        <div class="tri-stats">
+          <div class="stat-pill phy">体魄 <b id="stat-phy">10</b></div>
+          <div class="stat-pill qi" id="pill-qi">灵力 <b id="stat-qi">锁</b></div>
+          <div class="stat-pill soul" id="pill-soul">魂力 <b id="stat-soul">锁</b></div>
+        </div>
+
+        <!-- 显性三系防御条（直接可见！） -->
+        <div class="def-strip">
+          <span title="物理防御值与减伤">🛡物防 <b id="hud-pdef">18</b>(<i id="hud-pdr">15%</i>)</span>
+          <span title="灵力防御值与减伤">💠灵防 <b id="hud-qdef">0</b></span>
+          <span title="神魂防御值与心魔减伤">🔮魂防 <b id="hud-sdef">9</b></span>
+        </div>
+
+        <!-- 激活中的辅助增益状态栏 -->
+        <div id="hud-buffs" class="buff-strip"></div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="meta-line">
+          <span id="hud-mode-badge" class="pill-small">普通模式</span>
+          <span class="pill-small">灵石 <b id="hud-stones">0</b></span>
+          <span class="pill-small">击杀 <b id="hud-kills">0</b></span>
+          <span class="pill-small" id="hud-time">00:00</span>
+          <span class="pill-small" id="hud-threat">妖潮：未入道</span>
+        </div>
+        <div class="meta-line">
+          <span id="hud-extreme-token" class="pill-small extreme hidden">极境机缘 <b id="hud-tokens">0</b></span>
+          <span id="hud-embryo-badge" class="pill-small black-pill hidden">黑胚 <b id="hud-embryos">0</b></span>
+          <button id="btn-inspect" class="hud-btn highlight" title="快捷键 C 或 Tab">人物属性 [C]</button>
+          <button id="btn-aim-toggle" class="hud-btn" title="快捷键 T">瞄准: 手动</button>
+          <button id="btn-mute" class="hud-btn" title="快捷键 M">音效: 开</button>
+        </div>
+        <div class="action-prompts">
+          <button id="btn-shop" class="cta-btn portal hidden">🏮 [F] 云游仙坊（基础/构筑/丹药）</button>
+          <button id="btn-climb-extreme" class="cta-btn portal hidden" style="border-color:#f5c85b;color:#fef08a;">⛰ [G] 登天极境试炼（13守卫）</button>
+          <button id="btn-ascend-extreme" class="cta-btn breakthrough hidden" style="border-color:#fde047;background:linear-gradient(135deg,#78350f,#b45309);">★ [X] 破限至十层（需1极境机缘）</button>
+          <button id="btn-breakthrough" class="cta-btn breakthrough hidden">⚡ [B] 渡劫突破大境界</button>
+          <button id="btn-forge" class="cta-btn forge hidden">⚒ [E] 灵墟器阁（多铭文锻造 / 强化）</button>
+        </div>
+      </div>
+
+      <!-- 极境台状态条 -->
+      <div id="realm-hud" class="hidden">
+        <div class="realm-hud-top">
+          <span id="realm-hud-name">登天极境台</span>
+          <span id="realm-hud-timer">剩余 35s</span>
+        </div>
+        <div class="realm-hud-sub" id="realm-hud-obj">目标击杀：0 / 14</div>
+        <div class="realm-bar-track"><div id="realm-bar-fill"></div></div>
+      </div>
+
+      <!-- Boss 血条 -->
+      <div id="boss-hud" class="hidden">
+        <div class="boss-title">
+          <span id="boss-name">筑基心魔</span>
+          <span id="boss-sub">三抗与魂防减伤</span>
+        </div>
+        <div class="boss-bar-track"><div id="boss-bar-fill"></div></div>
+      </div>
+
+      <!-- 中央横幅提示 -->
+      <div id="banner-toast" class="hidden">
+        <div id="banner-title">引气入体 · 炼气一层</div>
+        <div id="banner-sub">凡胎褪去，仙途开启</div>
+      </div>
+
+      <!-- 底部武器、闪避、丹药、大招与自动法术栏 -->
+      <div class="hud-bottom">
+        <div class="slot weapon-slot clickable" id="slot-weapon" title="点击或按 C 打开独立人物属性页面">
+          <div class="slot-top-row">
+            <span id="hud-weapon-q" class="mini-badge q-white">白</span>
+            <span id="hud-weapon-cat" class="mini-badge cat-melee">近战</span>
+            <span id="hud-weapon-dmgtype" class="mini-badge dmg-phys">物理</span>
+          </div>
+          <div class="slot-name" id="hud-weapon-name">凡铁柴刀</div>
+          <div class="slot-sub" id="hud-weapon-stats">攻12 · 回灵+8</div>
+        </div>
+
+        <div class="slot dodge-slot clickable" id="slot-dodge" title="点击或按 Space/右键 闪避">
+          <div class="slot-key">Space/右键</div>
+          <div class="slot-name">身法闪避</div>
+          <div class="slot-cd" id="cd-dodge"></div>
+        </div>
+
+        <div class="slot elixir-slot clickable" id="slot-elixir" title="按 R 饮用丹药，V 切换">
+          <div class="slot-key">R 丹药</div>
+          <div class="slot-name" id="hud-elixir-name">无丹药</div>
+          <div class="slot-sub" id="hud-elixir-count">0/3</div>
+        </div>
+
+        <div class="slot ult-slot locked clickable" id="slot-ult" title="点击或按 Q 释放大招">
+          <div class="slot-key">Q 大招</div>
+          <div class="slot-name" id="hud-ult-name">未觉醒</div>
+          <div class="slot-cd" id="cd-ult"></div>
+        </div>
+
+        <div class="auto-spells-wrap" id="hud-auto-spells">
+          <div class="empty-spell-hint">升级引气入体后解锁法术与辅助秘术</div>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        WASD 移动 | 左键普攻(回灵) | Space/右键 闪避 | R 丹药 | Q 大招 | F 仙坊商店 | G 极境试炼 | X 破极层 | C/Tab 属性页 | E 器阁 | B 破大境
+      </div>
+
+      <!-- ==================== 移动端触屏操控层 ==================== -->
+      <div id="touch-controls" aria-label="触屏操控">
+        <div id="touch-joy-zone">
+          <div id="touch-joy-base">
+            <div id="touch-joy-knob"></div>
+          </div>
+          <div class="touch-joy-hint">拖动移动</div>
+        </div>
+        <div id="touch-actions">
+          <button type="button" id="tbtn-cycle-elixir" class="touch-btn touch-btn-mini" aria-label="切换丹药">换丹</button>
+          <button type="button" id="tbtn-elixir" class="touch-btn touch-btn-elixir" aria-label="服用丹药">
+            <span class="tbtn-label">丹药</span>
+            <span class="tbtn-sub" id="tbtn-elixir-sub">0</span>
+          </button>
+          <button type="button" id="tbtn-ult" class="touch-btn touch-btn-ult locked" aria-label="释放大招">
+            <span class="tbtn-label">大招</span>
+            <span class="tbtn-sub" id="tbtn-ult-sub">未觉醒</span>
+          </button>
+          <button type="button" id="tbtn-dodge" class="touch-btn touch-btn-dodge" aria-label="身法闪避">
+            <span class="tbtn-label">闪避</span>
+            <span class="tbtn-sub" id="tbtn-dodge-sub">就绪</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 标题界面 ==================== -->
+    <div id="screen-title" class="overlay">
+      <div class="panel title-panel">
+        <div class="subtitle-tag">像素国风修仙 · v1.5 掉落佩饰 · 器韵 · 极境华服试玩版</div>
+        <h1 class="game-title">问 仙 途</h1>
+        <p class="game-desc">
+          • <b>轮回殿六殿局外成长</b>：道韵 / 天道结晶 / 极道点（透明结算公式 + 免费洗点本地存档）<br />
+          • <b>真·灵力资源经济</b>：普攻回灵 × 法术与体修辅助秘术真实耗灵，体法双修共生永动！<br />
+          • <b>TTK/EHP 平衡数值 + 妖潮课表 + 十阶品质</b>（含 <span class="rainbow-text">七彩至宝</span>、<span class="black-text-inline">黑·可成长</span> 与 <b>极境灰·诅咒</b>）
+        </p>
+
+        <div class="mode-selector">
+          <button class="mode-card active" data-mode="normal">
+            <div class="mode-name">普通模式 · 问道飞升</div>
+            <div class="mode-info">凡人 → 炼气(1~12) → 筑基心魔 → 金丹雷劫，完整平衡曲线</div>
+          </button>
+          <button class="mode-card" data-mode="endless">
+            <div class="mode-name">无尽模式 · 斩道无涯</div>
+            <div class="mode-info">打破境界天花板，冲击更高大境界、登天极境台与黑色可成长神兵</div>
+          </button>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-open-hall" class="secondary-btn big-btn">🏛 进入轮回殿（天赋与传承）</button>
+          <button id="btn-start" class="primary-btn">⚔ 踏 入 凡 尘（开始试玩）</button>
+        </div>
+
+        <div class="quick-tips">
+          <span>⌨ PC：WASD 移动 · 左键普攻（或 T 自动瞄准）· Space 闪避 · R 服丹 · V 换丹 · C 属性 · F 仙坊 · E 器阁</span>
+          <span>📱 手机：左下滑动虚拟摇杆移动 · 默认自动锁敌普攻 · 右下按钮闪避/服丹/大招（横屏体验更佳）</span>
+          <span>💡 妖潮随层升级：每层换主题、编队与词缀妖将；HUD 显示当前妖潮，升级横幅提示下一层、倍率与本层新怪。</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 🏛 轮回殿（独立局外成长中心） ==================== -->
+    <div id="screen-hall" class="overlay hidden">
+      <div class="panel xwide-panel hall-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag">一世陨落非终点 · 万世道果聚轮回（本地自动存档）</div>
+            <h2>🏛 轮 回 殿 · 局外传承中心</h2>
+          </div>
+          <div class="hall-currencies">
+            <span class="pill-small">轮回道韵 <b id="hall-daoyun">0</b></span>
+            <span class="pill-small" style="border-color:#38bdf8">天道结晶 <b id="hall-crystals" style="color:#38bdf8">0</b></span>
+            <span class="pill-small extreme">极道点 <b id="hall-extreme">0</b></span>
+            <button id="btn-hall-respec" class="secondary-btn" title="100%返还全部已消耗点数">🔄 免费洗点</button>
+            <button id="btn-hall-start" class="primary-btn">⚔ 踏入凡尘（开局）</button>
+          </div>
+        </div>
+
+        <div class="tabs-bar" id="hall-tabs">
+          <button class="tab-btn active" data-hall="classes">1. 职业殿堂（解锁与进阶）</button>
+          <button class="tab-btn" data-hall="fusion">2. ★ 极道造道炉（融合新职业）</button>
+          <button class="tab-btn" data-hall="dao_tai">3. 先天道台（基础天赋）</button>
+          <button class="tab-btn" data-hall="mech">4. 藏经阁 & 炼器坊</button>
+          <button class="tab-btn" data-hall="extreme_hall">5. 极境殿堂（极道点）</button>
+          <button class="tab-btn" data-hall="monument">6. 功德碑与劫难</button>
+        </div>
+
+        <div id="hall-content" class="hall-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 独立 4 分页人物属性页面 [C / Tab] ==================== -->
+    <div id="modal-char" class="overlay hidden">
+      <div class="panel xwide-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag">修士全维数据中心 · 100% 透明攻防与灵力收支诊断</div>
+            <h2>🧘 人物属性与装备总览</h2>
+          </div>
+          <button id="btn-close-char" class="secondary-btn">返回战斗 [C / Tab / ESC]</button>
+        </div>
+
+        <div class="tabs-bar" id="char-tabs">
+          <button class="tab-btn active" data-ctab="overview">1. 总览与三防</button>
+          <button class="tab-btn" data-ctab="weapon">2. 本命武器与铭文</button>
+          <button class="tab-btn" data-ctab="spells">3. 法术与境界进化</button>
+          <button class="tab-btn" data-ctab="bag">4. 行囊与怪物三抗图鉴</button>
+        <button class="tab-btn" data-ctab="equip">5. 装备与服饰</button>
+        </div>
+
+        <div id="char-tab-body" class="char-body"></div>
+      </div>
+    </div>
+
+    <!-- 择道弹窗 -->
+    <div id="modal-path" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag">凡胎圆满 · 灵根初显</div>
+            <h2>测 灵 择 道（3 选 1 · 每局 2 次刷新机会）</h2>
+          </div>
+          <button id="btn-reroll-path" class="secondary-btn">🎲 刷新职业（剩 2 次）</button>
+        </div>
+        <p class="modal-tip">每个方向拥有独特灵力生态与专属池，入道后仍可自由换装近/远程武器与学习通用技能！</p>
+        <div id="path-cards" class="cards-grid"></div>
+      </div>
+    </div>
+
+    <!-- 通用三选一弹窗（小境界/极境/神通/大招分支/技能进化/极境强化/灰色诅咒） -->
+    <div id="modal-choice" class="overlay hidden">
+      <div class="panel wide-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag" id="choice-tag">小境界突破</div>
+            <h2 id="choice-title">炼气二层 · 领悟法术</h2>
+          </div>
+          <div class="header-right-tools">
+            <div id="choice-extra-badge" class="pill-small extreme hidden"></div>
+            <button id="btn-choice-reroll" class="secondary-btn hidden">🎲 重掷选项 (剩0次)</button>
+            <button id="btn-choice-close" class="secondary-btn hidden">暂不进入 [ESC]</button>
+          </div>
+        </div>
+        <p class="modal-tip" id="choice-desc">择一法术或辅助秘术融入大道：</p>
+        <div id="choice-cards" class="cards-grid"></div>
+      </div>
+    </div>
+
+    <!-- 🏮 云游仙坊商店（替代常规探索：攒灵石买可叠加法宝 / 丹药 / 稀有铭文 / 古宝 / 专属黑胚） -->
+    <div id="modal-shop" class="overlay hidden">
+      <div class="panel xwide-panel shop-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag">云游仙坊 · 基础件可叠、构筑件唯一，灵石要花在刀刃上</div>
+            <h2>🏮 云 游 仙 坊 商 店</h2>
+          </div>
+          <div class="forge-wallet">
+            <span>灵石：<b id="shop-stones">0</b></span>
+            <button id="btn-shop-refresh" class="secondary-btn">🎲 刷新货架（30 灵石）</button>
+            <button id="btn-close-shop" class="secondary-btn">离开仙坊 [F / ESC]</button>
+          </div>
+        </div>
+        <div id="shop-log" class="forge-log" style="margin-bottom:10px;">欢迎光临云游仙坊！法宝/护符/灵佩三槽佩戴生效；基础件可叠 3 层（每多一件贵 50%），构筑件唯一。买入后自动佩戴空槽，可在人物页[装备]换装。</div>
+        <div id="shop-grid" class="shop-grid"></div>
+        <div class="shop-owned-bar">
+          <span style="color:var(--gold);font-weight:bold;">🎒 已购法宝：</span>
+          <span id="shop-owned-list" style="color:#cbd5e1;">暂无</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 灵墟器阁（多选铭文 + 限次稀有铭文 + 黑胚锻造 + 重复黑胚吞噬强化） -->
+    <div id="modal-forge" class="overlay hidden">
+      <div class="panel xwide-panel forge-panel">
+        <div class="modal-header">
+          <div>
+            <div class="subtitle-tag">灵墟器阁 · 多铭文风险锻造 · 黑胚吞噬本源强化</div>
+            <h2>自 主 炼 器 炉</h2>
+          </div>
+          <div class="forge-wallet">
+            <span>灵石：<b id="forge-stones">0</b></span>
+            <span id="forge-relic-indicator" class="pill-small extreme hidden">持有遗迹古宝可熔炼</span>
+            <button id="btn-close-forge" class="secondary-btn">返回战斗 [E / ESC]</button>
+          </div>
+        </div>
+
+        <div class="forge-layout">
+          <div class="forge-current-box">
+            <h3>📌 当前已装备武器</h3>
+            <div id="forge-current-card" class="weapon-detail-card"></div>
+            <div class="refine-actions">
+              <button id="btn-safe-upgrade" class="primary-btn full-w">⬆ 稳定淬炼强化（18 灵石 · 必成 +10%攻）</button>
+              <button id="btn-risk-refine" class="risk-btn full-w">🔥 秘火强行升品（24 灵石 · 65%成 +16% / 炸炉-8%）</button>
+              <button id="btn-feed-black" class="black-btn full-w hidden">⬛ 吞噬多余黑胚强化本命神兵（免费 · 成长Lv+）</button>
+              <button id="btn-melt-relic" class="secondary-btn full-w hidden">✨ 熔炼遗迹古宝（免费）</button>
+            </div>
+            <div id="forge-log" class="forge-log">提示：可多选铭文；若已装备黑色武器且再次掉落黑胚，可直接点击黑色按钮将其作为【混沌本源】吞噬强化！</div>
+          </div>
+
+          <div class="forge-builder-box">
+            <div class="forge-columns">
+              <div class="forge-col">
+                <h3>1. 器胚（常规 / 黑·可成长胚胎）</h3>
+                <div id="forge-bases" class="forge-list"></div>
+              </div>
+              <div class="forge-col">
+                <h3>2. 主材（混入三系伤害）</h3>
+                <div id="forge-materials" class="forge-list"></div>
+              </div>
+              <div class="forge-col">
+                <h3>3. 多选铭文（已选 <b id="forge-rune-count">0</b> 个）</h3>
+                <div id="forge-runes" class="forge-list"></div>
+              </div>
+            </div>
+
+            <div class="forge-compare-footer">
+              <div class="forge-preview">
+                <div class="preview-title">锻造预览：<b id="forge-preview-name">重岳玄铁刀</b></div>
+                <div id="forge-diff-line" class="diff-line"></div>
+                <div class="preview-desc" id="forge-preview-desc"></div>
+              </div>
+              <div class="forge-commit-box">
+                <div id="forge-risk-readout" class="risk-readout">成功率 100% · 消耗 20 灵石</div>
+                <button id="btn-do-forge" class="primary-btn">⚒ 锻造武器（20 灵石）</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 本局透明结算弹窗（点击进入轮回殿升级天赋！） -->
+    <div id="modal-end" class="overlay hidden">
+      <div class="panel wide-panel end-panel">
+        <div class="subtitle-tag" id="end-tag">一世轮回终结 · 功德清算</div>
+        <h2 id="end-title">道消身陨</h2>
+        <p id="end-desc" class="modal-tip"></p>
+        <div id="end-settlement-box" class="settlement-grid"></div>
+        <div class="title-actions">
+          <button id="btn-continue-endless" class="secondary-btn hidden">继续踏入无尽虚空</button>
+          <button id="btn-goto-hall" class="primary-btn">🏛 进入轮回殿（升级天赋）</button>
+          <button id="btn-quick-restart" class="secondary-btn">直接再开一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/meta.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
