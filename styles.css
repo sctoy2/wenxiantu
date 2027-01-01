@@ -714,204 +714,224 @@ body.touch-mode .hud-bottom {
   max-width: calc(100vw - 320px);
 }
 
-/* 手机竖屏 / 小屏设备（宽 <= 760px）：全屏铺满画布 + 轻量化半透明 HUD */
-@media (max-width: 760px) {
-  #game-canvas {
-    width: 100vw;
-    height: 100dvh;
-    border: none;
-    box-shadow: none;
-  }
-  .overlay {
-    padding: 8px;
-    align-items: flex-start;
-  }
-  .panel {
-    padding: 14px 12px;
-    max-height: calc(100dvh - 16px);
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
-    width: 100% !important;
-  }
-  .game-title {
-    font-size: 30px;
-    letter-spacing: 6px;
-  }
-  .game-desc {
-    font-size: 12px;
-    line-height: 1.55;
-  }
-  .modal-header h2 {
-    font-size: 16px;
-  }
-  .tab-btn {
-    padding: 6px 9px;
-    font-size: 11.5px;
-  }
-  .shop-grid,
-  .class-hall-wrap,
-  .fusion-grid,
-  .mastery-grid {
-    grid-template-columns: 1fr;
-  }
-  .forge-wallet {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  /* 手机竖屏轻量半透明 HUD，不遮挡战场 */
-  #hud {
-    padding: max(6px, env(safe-area-inset-top)) 6px 6px;
-  }
-  .hud-top-left {
-    top: max(6px, env(safe-area-inset-top));
-    left: 6px;
-    width: min(198px, 53vw);
-    padding: 5px 7px;
-    background: rgba(11, 15, 23, 0.72);
-  }
-  .realm-badge {
-    font-size: 11px;
-    margin-bottom: 4px;
-    gap: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  #hud-realm-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .bar-row {
-    gap: 4px;
-    margin-bottom: 3px;
-    font-size: 10px;
-  }
-  .bar-label { width: 22px; }
-  .bar-track { height: 7px; }
-  .bar-num { width: 48px; font-size: 9px; }
-  .tri-stats, .def-strip {
-    display: none;
-  }
-  .buff-strip { margin-top: 3px; }
-  .buff-pill { font-size: 9px; padding: 1px 4px; }
-
-  .hud-top-right {
-    top: max(6px, env(safe-area-inset-top));
-    right: 6px;
-    max-width: calc(46vw - 8px);
-    gap: 4px;
-  }
-  .hud-top-right .pill-small {
-    font-size: 10px;
-    padding: 2px 5px;
-    background: rgba(11, 15, 23, 0.72);
-  }
-  .hud-top-right .hud-btn {
-    font-size: 10px;
-    padding: 4px 6px;
-    background: rgba(20, 27, 40, 0.78);
-  }
-  .cta-btn {
-    font-size: 11px;
-    padding: 6px 8px;
-    max-width: 45vw;
-    text-align: left;
-  }
-
-  #boss-hud, #realm-hud {
-    top: max(92px, calc(env(safe-area-inset-top) + 86px));
-    bottom: auto;
-    width: 88vw;
-    background: rgba(16, 12, 24, 0.8);
-  }
-
-  body.touch-mode .hud-bottom {
-    bottom: max(172px, calc(env(safe-area-inset-bottom) + 166px));
-    left: 6px;
-    right: 6px;
-    transform: none;
-    max-width: none;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    pointer-events: auto;
-  }
-  body.touch-mode .slot.weapon-slot {
-    min-width: 110px;
-    padding: 4px 6px;
-    background: rgba(11, 15, 23, 0.72);
-  }
-  body.touch-mode .auto-spells-wrap {
-    background: rgba(11, 15, 23, 0.65);
-    padding: 4px 6px;
-  }
-  body.touch-mode .spell-chip {
-    min-width: 64px;
-    padding: 3px 5px;
-    font-size: 9.5px;
-  }
-  #banner-toast {
-    top: 32%;
-    bottom: auto;
-    max-width: 90vw;
-    padding: 7px 12px;
-  }
+/* ==================== 手机横屏全屏模式（原生横屏 + 竖屏自动旋转 90°） ==================== */
+body.force-landscape #game-shell {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100vw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
 }
 
-/* 手机横屏（高 <= 500px）紧凑适配：同样铺满全屏 */
-@media (max-height: 500px) and (pointer: coarse) {
-  #game-canvas {
-    width: 100vw;
-    height: 100dvh;
-    border: none;
-    box-shadow: none;
-  }
-  .hud-top-left {
-    top: 4px;
-    left: max(6px, env(safe-area-inset-left));
-    width: 205px;
-    padding: 5px 7px;
-  }
-  .tri-stats, .def-strip {
-    display: none;
-  }
-  .hud-top-right {
-    top: 4px;
-    right: max(6px, env(safe-area-inset-right));
-    gap: 3px;
-  }
-  .hud-top-right .pill-small {
-    font-size: 10px;
-    padding: 2px 5px;
-  }
-  .hud-top-right .hud-btn {
-    font-size: 10px;
-    padding: 3px 6px;
-  }
-  .cta-btn {
-    font-size: 10.5px;
-    padding: 4px 8px;
-  }
-  #touch-joy-zone {
-    width: 180px;
-    height: 165px;
-  }
-  #touch-actions {
-    width: 158px;
-    height: 150px;
-  }
-  .touch-btn-dodge { width: 68px; height: 68px; }
-  .touch-btn-ult { width: 60px; height: 60px; right: 78px; }
-  .touch-btn-elixir { width: 54px; height: 54px; bottom: 80px; }
-  .touch-btn-mini { width: 40px; height: 40px; right: 74px; bottom: 84px; }
-  body.touch-mode .hud-bottom {
-    bottom: 4px;
-    max-width: calc(100vw - 360px);
-    overflow-x: auto;
-    pointer-events: auto;
-  }
-  body.touch-mode .slot.weapon-slot { min-width: 112px; padding: 3px 6px; }
-  body.touch-mode .spell-chip { min-width: 64px; padding: 2px 5px; font-size: 9px; }
-  .overlay { padding: 6px; }
-  .panel { padding: 10px 12px; max-height: calc(100dvh - 12px); -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+body.mobile-landscape #game-canvas {
+  width: 100%;
+  height: 100%;
+  border: none;
+  box-shadow: none;
+}
+
+body.mobile-landscape #hud {
+  padding: 6px 10px;
+}
+
+body.mobile-landscape .hud-top-left {
+  top: 6px;
+  left: max(8px, env(safe-area-inset-top));
+  width: 210px;
+  padding: 5px 8px;
+  background: rgba(11, 15, 23, 0.72);
+}
+body.mobile-landscape .realm-badge {
+  font-size: 11px;
+  margin-bottom: 3px;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+body.mobile-landscape #hud-realm-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.mobile-landscape .bar-row {
+  gap: 4px;
+  margin-bottom: 2px;
+  font-size: 10px;
+}
+body.mobile-landscape .bar-label { width: 22px; }
+body.mobile-landscape .bar-track { height: 7px; }
+body.mobile-landscape .bar-num { width: 52px; font-size: 9px; }
+body.mobile-landscape .tri-stats,
+body.mobile-landscape .def-strip {
+  display: none;
+}
+body.mobile-landscape .buff-strip { margin-top: 2px; }
+body.mobile-landscape .buff-pill { font-size: 9px; padding: 1px 4px; }
+
+body.mobile-landscape .hud-top-right {
+  top: 6px;
+  right: max(8px, env(safe-area-inset-bottom));
+  gap: 4px;
+  max-width: 56%;
+}
+body.mobile-landscape .hud-top-right .meta-line { gap: 4px; }
+body.mobile-landscape .hud-top-right .pill-small {
+  font-size: 10px;
+  padding: 2px 6px;
+  background: rgba(11, 15, 23, 0.74);
+}
+body.mobile-landscape .hud-top-right .hud-btn {
+  font-size: 10px;
+  padding: 4px 7px;
+  background: rgba(20, 27, 40, 0.8);
+}
+body.mobile-landscape .cta-btn {
+  font-size: 11px;
+  padding: 5px 9px;
+}
+
+body.mobile-landscape #boss-hud,
+body.mobile-landscape #realm-hud {
+  top: 6px;
+  bottom: auto;
+  width: min(300px, 38%);
+  padding: 4px 8px;
+  background: rgba(16, 12, 24, 0.82);
+}
+
+body.mobile-landscape #banner-toast {
+  top: 24%;
+  bottom: auto;
+  max-width: 72%;
+  padding: 7px 16px;
+}
+body.mobile-landscape #banner-title { font-size: 16px; }
+body.mobile-landscape #banner-sub { font-size: 11px; }
+
+/* 横屏摇杆与右下技能键：紧贴左右下角，中间视野完全畅通 */
+body.mobile-landscape #touch-joy-zone {
+  left: max(8px, env(safe-area-inset-top));
+  bottom: 8px;
+  width: 190px;
+  height: 170px;
+}
+body.mobile-landscape #touch-joy-base {
+  left: 68px;
+  top: calc(100% - 66px);
+  width: 106px;
+  height: 106px;
+}
+body.mobile-landscape #touch-joy-knob {
+  width: 44px;
+  height: 44px;
+}
+body.mobile-landscape .touch-joy-hint {
+  left: 68px;
+  bottom: 2px;
+}
+
+body.mobile-landscape #touch-actions {
+  right: max(10px, env(safe-area-inset-bottom));
+  bottom: 10px;
+  width: 166px;
+  height: 158px;
+}
+body.mobile-landscape .touch-btn-dodge { width: 70px; height: 70px; right: 2px; bottom: 2px; }
+body.mobile-landscape .touch-btn-ult { width: 60px; height: 60px; right: 80px; bottom: 8px; }
+body.mobile-landscape .touch-btn-elixir { width: 56px; height: 56px; right: 10px; bottom: 80px; }
+body.mobile-landscape .touch-btn-mini { width: 42px; height: 42px; right: 76px; bottom: 84px; }
+
+/* 横屏底部栏：居于摇杆和技能键正中间，不遮挡操作 */
+body.mobile-landscape.touch-mode .hud-bottom {
+  bottom: 6px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: calc(100% - 370px);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
+  gap: 5px;
+}
+body.mobile-landscape.touch-mode .slot.weapon-slot {
+  min-width: 112px;
+  padding: 3px 6px;
+  background: rgba(11, 15, 23, 0.74);
+}
+body.mobile-landscape.touch-mode .auto-spells-wrap {
+  background: rgba(11, 15, 23, 0.68);
+  padding: 3px 6px;
+}
+body.mobile-landscape.touch-mode .spell-chip {
+  min-width: 64px;
+  padding: 2px 5px;
+  font-size: 9px;
+}
+
+/* 横屏弹窗：充分利用横屏宽度（三选一保持 3 列，高度自适应滚动） */
+body.mobile-landscape .overlay {
+  padding: 8px 14px;
+  align-items: center;
+}
+body.mobile-landscape .panel {
+  padding: 12px 14px;
+  max-height: calc(100% - 12px);
+  width: min(94%, 760px) !important;
+  -webkit-overflow-scrolling: touch;
+  touch-action: auto;
+}
+body.mobile-landscape .game-title {
+  font-size: 28px;
+  letter-spacing: 6px;
+  margin: 2px 0 6px;
+}
+body.mobile-landscape .game-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+body.mobile-landscape .mode-selector {
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+body.mobile-landscape .cards-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+body.mobile-landscape .choice-card {
+  padding: 9px;
+  gap: 5px;
+}
+body.mobile-landscape .shop-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+body.mobile-landscape .hall-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+body.mobile-landscape .char-body {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+body.mobile-landscape .modal-header {
+  margin-bottom: 6px;
+}
+body.mobile-landscape .modal-header h2 {
+  font-size: 16px;
+}
+body.mobile-landscape .tabs-bar {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+body.mobile-landscape .tab-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+body.mobile-landscape .quick-tips {
+  margin-top: 8px;
+  font-size: 11px;
 }
