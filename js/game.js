@@ -156,30 +156,28 @@
     if (el.btnAim) el.btnAim.textContent = '瞄准: 自动';
   }
 
+  let forceLandscape = false;
+
   function syncViewportSize() {
     const ww = window.innerWidth || 480;
     const wh = window.innerHeight || 270;
     const mobileViewport = isTouchDevice || ww <= 900;
+    // 手机端统一采用横屏视野：若当前物理处于竖屏，则将游戏容器旋转 90° 强制横屏
+    forceLandscape = mobileViewport && ww < wh;
+    document.body.classList.toggle('force-landscape', forceLandscape);
+    document.body.classList.toggle('mobile-landscape', mobileViewport);
+
     let nextW = 480;
     let nextH = 270;
     if (mobileViewport && ww > 0 && wh > 0) {
-      const aspect = ww / wh;
-      if (aspect < 1) {
-        // 手机竖屏：铺满全屏，人物清晰、上下视野开阔
-        nextW = 228;
-        nextH = Math.round(nextW / aspect);
-        if (nextH > ARENA_H - 16) {
-          nextH = ARENA_H - 16;
-          nextW = Math.max(160, Math.round(nextH * aspect));
-        }
-      } else {
-        // 手机横屏：铺满全屏
-        nextH = 240;
-        nextW = Math.round(nextH * aspect);
-        if (nextW > ARENA_W - 20) {
-          nextW = ARENA_W - 20;
-          nextH = Math.max(160, Math.round(nextW / aspect));
-        }
+      const effW = Math.max(ww, wh);
+      const effH = Math.min(ww, wh);
+      const aspect = effW / effH;
+      nextH = 240;
+      nextW = Math.round(nextH * aspect);
+      if (nextW > ARENA_W - 20) {
+        nextW = ARENA_W - 20;
+        nextH = Math.max(160, Math.round(nextW / aspect));
       }
     }
     if (VIEW_W !== nextW || VIEW_H !== nextH || canvas.width !== nextW || canvas.height !== nextH) {
@@ -4648,8 +4646,13 @@
 
   canvas.addEventListener('mousemove', (e) => {
     const rect = canvas.getBoundingClientRect();
-    mouse.x = ((e.clientX - rect.left) / rect.width) * VIEW_W;
-    mouse.y = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+    if (forceLandscape) {
+      mouse.x = ((e.clientY - rect.top) / rect.height) * VIEW_W;
+      mouse.y = ((rect.right - e.clientX) / rect.width) * VIEW_H;
+    } else {
+      mouse.x = ((e.clientX - rect.left) / rect.width) * VIEW_W;
+      mouse.y = ((e.clientY - rect.top) / rect.height) * VIEW_H;
+    }
   });
   canvas.addEventListener('mousedown', (e) => { if (e.button === 0) mouse.down = true; if (e.button === 2) triggerDodge(); });
   window.addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; });
@@ -4720,11 +4723,14 @@
   window.addEventListener('blur', resetTouchJoy);
 
   if (el.touchJoyZone) {
-    const MAX_R = 46;
+    const MAX_R = 44;
     const DEAD_ZONE = 6;
     const updateJoy = (clientX, clientY) => {
-      const dx = clientX - touchJoy.originX;
-      const dy = clientY - touchJoy.originY;
+      const rawDx = clientX - touchJoy.originX;
+      const rawDy = clientY - touchJoy.originY;
+      // 顺时针旋转 90° 强制横屏时，物理坐标映射为横屏游戏内坐标
+      const dx = forceLandscape ? rawDy : rawDx;
+      const dy = forceLandscape ? -rawDx : rawDy;
       const d = Math.hypot(dx, dy);
       const clamped = Math.min(d, MAX_R);
       const angle = Math.atan2(dy, dx);
@@ -4756,8 +4762,12 @@
       touchJoy.originY = t.clientY;
       el.touchJoyZone.classList.add('active');
       if (el.touchJoyBase) {
-        const lx = clamp(t.clientX - rect.left, 56, Math.max(56, rect.width - 56));
-        const ly = clamp(t.clientY - rect.top, 56, Math.max(56, rect.height - 56));
+        const zoneW = el.touchJoyZone.offsetWidth || 180;
+        const zoneH = el.touchJoyZone.offsetHeight || 165;
+        const rawLx = forceLandscape ? (t.clientY - rect.top) : (t.clientX - rect.left);
+        const rawLy = forceLandscape ? (rect.right - t.clientX) : (t.clientY - rect.top);
+        const lx = clamp(rawLx, 52, Math.max(52, zoneW - 52));
+        const ly = clamp(rawLy, 52, Math.max(52, zoneH - 52));
         el.touchJoyBase.style.left = `${lx}px`;
         el.touchJoyBase.style.top = `${ly}px`;
       }
