@@ -719,10 +719,13 @@ body.force-landscape #game-shell {
   position: fixed;
   top: 50%;
   left: 50%;
+  width: 100vh;
   width: 100dvh;
   height: 100vw;
   transform: translate(-50%, -50%) rotate(90deg);
+  -webkit-transform: translate(-50%, -50%) rotate(90deg);
   transform-origin: center center;
+  -webkit-transform-origin: center center;
 }
 
 body.mobile-landscape #game-canvas {

@@ -156,16 +156,26 @@
     if (el.btnAim) el.btnAim.textContent = '瞄准: 自动';
   }
 
+  const gameShell = document.getElementById('game-shell');
   let forceLandscape = false;
 
   function syncViewportSize() {
-    const ww = window.innerWidth || 480;
-    const wh = window.innerHeight || 270;
+    const ww = window.innerWidth || document.documentElement.clientWidth || 480;
+    const wh = window.innerHeight || document.documentElement.clientHeight || 270;
     const mobileViewport = isTouchDevice || ww <= 900;
     // 手机端统一采用横屏视野：若当前物理处于竖屏，则将游戏容器旋转 90° 强制横屏
     forceLandscape = mobileViewport && ww < wh;
     document.body.classList.toggle('force-landscape', forceLandscape);
     document.body.classList.toggle('mobile-landscape', mobileViewport);
+    if (gameShell) {
+      if (forceLandscape) {
+        gameShell.style.width = `${wh}px`;
+        gameShell.style.height = `${ww}px`;
+      } else {
+        gameShell.style.width = '';
+        gameShell.style.height = '';
+      }
+    }
 
     let nextW = 480;
     let nextH = 270;
@@ -339,6 +349,12 @@
     if (pathId === 'dual_sword_talisman') return ['dual_sword_talisman', 'sword', 'talisman'];
     return [pathId];
   }
+  function hasPathRole(p, id) {
+    if (!p) return false;
+    if (p.pathId === id) return true;
+    const cfg = Meta.getClassById(p.pathId);
+    return !!(cfg && cfg.isCustomFused && (cfg.primaryId === id || cfg.secondaryId === id));
+  }
 
   // v1.4 软锁：本命 +15% / 通用 0 / 跨职 −20%；根据当前职业（或传入 pathId）判断。
   function getWeaponAttunement(tpl, pathId = null) {
@@ -416,9 +432,10 @@
       swordIntent: 0, // 剑修【御剑】计数
       bodyRage: 0,    // 体修【积怒反震】计数
       shopBag: {},    // 云游仙坊购入的可叠加法宝 { relicId: count }
-      equippedRelics: { treasure: null, talisman: null, spirit: null }, // v1.4：法宝/护符/灵佩 三槽（佩戴才生效）
+      equippedRelics: { treasure: null, talisman: null, spirit: null, charm: null }, // v1.5+：法宝/护符/灵佩/本命 四槽（佩戴才生效）
       ownedAccessories: {},   // v1.5：掉落佩饰/本命佩
       classCharmGiven: false, // v1.5：本局是否已领本命佩
+      swordCharmBoost: false, // 本命佩青莲剑佩：御剑门槛 4→3
       elixirCursor: 0,        // v1.5：R 服用的丹药位置（V 切换）
       shockChainChanceBonus: 0, shockChainDmgMult: 1, fullHpHunter: false,
       killHealPct: 0, killMpOnKill: 0, guardJadeEnabled: false, guardJadeCd: 0,
@@ -500,7 +517,7 @@
         return Math.max(0, Math.round(v));
       },
       get sdef() {
-        let v = this.soul * 1.8 + this.metaBonusSdef + (hasWeaponRune(this.weapon, 'anti_demon') ? 18 : 0);
+        let v = this.soul * 1.8 + this.metaBonusSdef + (hasWeaponRune(this.weapon, 'anti_demon') ? 12 : 0);
         if (this.buffs.soul_def > 0) v *= 1.40;
         if (this.buffs.calm_elixir > 0) v *= 1.45;
         if (this.buffs.sword_focus > 0) v *= 1.25;
@@ -514,33 +531,34 @@
       get ehpPhys() { return Math.round(this.maxHp / (1 - this.physDR)); },
 
       get critRate() {
-        const star = this.weapon.materialId === 'star_iron' ? 0.06 : 0;
-        const runeCrit = hasWeaponRune(this.weapon, 'soul_crit') ? 0.08 : 0;
+        const star = this.weapon.materialId === 'star_iron' ? 0.04 : 0;
+        const runeCrit = hasWeaponRune(this.weapon, 'soul_crit') ? 0.06 : 0;
         const focus = this.buffs.sword_focus > 0 ? 0.20 : 0;
         const eye = this.buffs.free_eye > 0 ? 0.25 : 0;
         return clamp(0.05 + this.soul * 0.008 + this.metaBonusCrit + this.extraCrit + star + runeCrit + focus + eye, 0.05, 0.85);
       },
-      get effCritMult() { return this.critMult + (hasWeaponRune(this.weapon, 'soul_crit') ? 0.2 : 0); },
+      get effCritMult() { return this.critMult + (hasWeaponRune(this.weapon, 'soul_crit') ? 0.15 : 0); },
       get effResPen() {
         const eye = this.buffs.free_eye > 0 ? 0.40 : 0;
-        return clamp(this.resPen + (hasWeaponRune(this.weapon, 'res_pen') ? 0.12 : 0) + eye, 0, 0.75);
+        return clamp(this.resPen + (hasWeaponRune(this.weapon, 'res_pen') ? 0.10 : 0) + eye, 0, 0.75);
       },
       get effLifeSteal() {
         const bloodSea = this.buffs.blood_sea > 0 ? 0.18 : 0;
-        return this.lifeSteal + (hasWeaponRune(this.weapon, 'vamp') ? 0.04 : 0) + bloodSea;
+        return this.lifeSteal + (hasWeaponRune(this.weapon, 'vamp') ? 0.03 : 0) + bloodSea;
       },
       getTypeMult(dmgType) {
         // 统一加法收益桶：避免多倍率相乘导致后期数值瞬间爆炸，叠加成长更线性可控！
         const statVal = dmgType === 'phys' ? this.phy : (dmgType === 'qi' ? this.qi : this.soul);
         const extra = dmgType === 'phys' ? this.physBonusMult : (dmgType === 'qi' ? this.qiBonusMult : this.soulBonusMult);
-        const alcBonus = this.buffs.alchemy_burst > 0 ? (this.divinePowers.includes('alchemy_toxic') ? 0.35 : 0.22) : 0;
-        const shBonus = (this.divinePowers.includes('shield_guard') && this.shield > 0) ? 0.16 : 0;
+        const alcBonus = this.buffs.alchemy_burst > 0 ? (this.divinePowers.includes('alchemy_toxic') ? 0.40 : 0.22) : 0;
+        const shBonus = (this.divinePowers.includes('shield_guard') && this.shield > 0) ? 0.18 : 0;
+        const bodyAdvShBonus = (this.advFlags.includes('body_adv') && this.shield > 0) ? 0.18 : 0;
         const sealBonus = this.hasWealthSeal ? Math.min(0.20, Math.floor((this.stones || 0) / 100) * 0.02) : 0;
         const shieldSealBonus = this.shield > 0 ? (this.shieldDamageBonus || 0) : 0;
-        return Math.max(0.5, 1 + statVal * 0.010 + extra + (this.damageMult - 1) + alcBonus + shBonus + sealBonus + shieldSealBonus);
+        return Math.max(0.5, 1 + statVal * 0.010 + extra + (this.damageMult - 1) + alcBonus + shBonus + bodyAdvShBonus + sealBonus + shieldSealBonus);
       },
       get cdr() {
-        const runeCdr = hasWeaponRune(this.weapon, 'fast_cd') ? 0.08 : 0;
+        const runeCdr = hasWeaponRune(this.weapon, 'fast_cd') ? 0.06 : 0;
         const turret = this.buffs.mage_turret > 0 ? 0.45 : 0;
         return clamp(this.qi / (this.qi + 140) + this.extraCdr + runeCdr + turret, 0, 0.65);
       },
@@ -556,7 +574,7 @@
         return Math.max(1, Math.round(baseCost * curseAdd * talAdv * (this.spellCostMult || 1)));
       },
       get moveSpeed() {
-        let bonus = this.moveSpeedBonus + (hasWeaponRune(this.weapon, 'wide_dodge') ? 0.08 : 0);
+        let bonus = this.moveSpeedBonus + (hasWeaponRune(this.weapon, 'wide_dodge') ? 0.06 : 0);
         if (this.buffs.speed > 0) bonus += 0.22;
         if (this.buffs.body_sprint > 0 || this.buffs.mage_swift > 0) bonus += 0.32;
         if (this.buffs.sword_step > 0) bonus += 0.25;
@@ -821,19 +839,20 @@
     return Math.round(ref.price * priceScale * Math.pow(SHOP_COPY_PRICE_MULT, Math.max(0, owned || 0)));
   }
 
-  // ==================== v1.4：法宝收编为三槽佩戴饰品（法宝/护符/灵佩） ====================
-  const RELIC_SLOT_NAMES = { treasure: '法宝', talisman: '护符', spirit: '灵佩' };
+  // ==================== v1.5+：法宝四槽佩戴饰品（法宝/护符/灵佩/本命） ====================
+  const RELIC_SLOT_NAMES = { treasure: '法宝', talisman: '护符', spirit: '灵佩', charm: '本命' };
   function getOwnedRelicCount(p, id) { return (p.shopBag && p.shopBag[id]) || 0; }
   function getRelicLayers(ref, p) { return ref.slot === 'stack' ? Math.min(ref.maxCopies || 3, getOwnedRelicCount(p, ref.id)) : 1; }
 
-  // 可装备效果的施加与移除（sign=+1 装备 / −1 卸下）；基础件按已拥有层数生效。
+  // 可装备效果的施加与移除（sign=+1 装备 / −1 卸下）；基础件按已拥有层数生效，满 3 层带圆满小加成。
   function applyRelicEffect(ref, p, sign, layers = 1) {
     const L = Math.max(1, layers || 1);
+    const fullStack = L >= 3 ? 1 : 0;
     switch (ref.id) {
-      case 'sr_mp_jade': p.extraMpRegen += 1.0 * L * sign; p.metaBonusMp += 12 * L * sign; break;
-      case 'sr_iron_heart': p.metaBonusHp += 22 * L * sign; p.metaBonusPdef += 8 * L * sign; break;
-      case 'sr_wind_boot': p.moveSpeedBonus += 0.07 * L * sign; p.dodgeCdMult *= Math.pow(0.94, L * sign); break;
-      case 'sr_soul_bell': p.metaBonusSdef += 12 * L * sign; p.soul += 2 * L * sign; break;
+      case 'sr_mp_jade': p.extraMpRegen += 1.0 * L * sign; p.metaBonusMp += 12 * L * sign; if (fullStack) p.extraCdr += 0.04 * sign; break;
+      case 'sr_iron_heart': p.metaBonusHp += (22 * L + 25 * fullStack) * sign; p.metaBonusPdef += 8 * L * sign; break;
+      case 'sr_wind_boot': p.moveSpeedBonus += (0.07 * L + 0.04 * fullStack) * sign; p.dodgeCdMult *= Math.pow(0.94, L * sign); break;
+      case 'sr_soul_bell': p.metaBonusSdef += 12 * L * sign; p.soul += 2 * L * sign; if (fullStack) p.extraCrit += 0.03 * sign; break;
       case 'sr_whetstone': p.damageMult += 0.07 * sign; p.atkSpeedMult *= Math.pow(0.95, sign); break;
       case 'sr_crit_gem': p.extraCrit += 0.05 * sign; p.critMult += 0.20 * sign; break;
       case 'sr_gourd_cd': p.extraCdr += 0.08 * sign; p.metaBonusMp += 20 * sign; p.extraMpRegen += 1.0 * sign; break;
@@ -858,8 +877,8 @@
       case 'acc_wealth_bell': p.stoneBonus += 0.20 * sign; break;
       case 'acc_soul_bell': p.rotDamageBonus += 0.15 * sign; p.soulKillHealPct += 0.02 * sign; break;
       case 'acc_swift_bell': p.extraCdr += 0.08 * sign; p.maxHpMult *= Math.pow(0.92, sign); break;
-      // v1.5 九职业本命佩
-      case 'acc_charm_sword': p.extraCrit += 0.05 * sign; p.critMult += 0.20 * sign; break;
+      // v1.5 九职业本命佩（独立本命槽）
+      case 'acc_charm_sword': p.extraCrit += 0.05 * sign; p.critMult += 0.15 * sign; p.swordCharmBoost = sign > 0; break;
       case 'acc_charm_mage': p.extraCdr += 0.08 * sign; p.metaBonusMp += 25 * sign; break;
       case 'acc_charm_body': p.metaBonusHp += 40 * sign; p.metaBonusPdef += 12 * sign; break;
       case 'acc_charm_talisman': p.extraCrit += 0.04 * sign; p.damageMult += 0.04 * sign; break;
@@ -1020,9 +1039,12 @@
   }
   function getPlayerSprite(p) {
     if (!p || p.realmIdx === 0) return 'mortal';
+    const cfg = Meta.getClassById(p.pathId);
     const cid = getOutfitClassId(p);
     if (p.outfit && p.outfit.robe >= 3) return `${cid}_t3`;
-    return (p.outfit && p.outfit.robe >= 2) ? `${cid}_t2` : cid;
+    if (p.outfit && p.outfit.robe >= 2) return `${cid}_t2`;
+    if (cfg && cfg.isCustomFused) return 'custom_fused';
+    return cid;
   }
 
   function rollShopStock() {
@@ -1179,16 +1201,19 @@
     let msg = '';
     if (item.kind === 'shop_relic') {
       const ref = item.ref;
+      const prevLayers = getRelicLayers(ref, p);
       p.shopBag[ref.id] = (p.shopBag[ref.id] || 0) + 1;
+      const nextLayers = getRelicLayers(ref, p);
       applyRelicPurchaseInstant(ref, p);
       const eq = p.equippedRelics[ref.equipSlot];
       if (!eq) {
         equipRelic(ref.equipSlot, ref.id);
         msg = `✅ 购入【${ref.name}】×${p.shopBag[ref.id]}，已自动佩戴到【${RELIC_SLOT_NAMES[ref.equipSlot]}】槽！可在人物属性[装备]换装。`;
       } else if (eq === ref.id) {
-        applyRelicEffect(ref, p, +1, 1);
+        if (prevLayers > 0) applyRelicEffect(ref, p, -1, prevLayers);
+        applyRelicEffect(ref, p, +1, nextLayers);
         p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp);
-        msg = `✅ 购入【${ref.name}】×${p.shopBag[ref.id]}，已佩戴 → 层数提升为 ${getRelicLayers(ref, p)}！`;
+        msg = `✅ 购入【${ref.name}】×${p.shopBag[ref.id]}，已佩戴 → 层数提升为 ${nextLayers}${nextLayers >= 3 && ref.slot === 'stack' ? '（已激活满层圆满加成！）' : ''}！`;
       } else {
         msg = `✅ 购入【${ref.name}】入法宝囊（已持有 ×${p.shopBag[ref.id]}），请在人物属性[装备]替换当前【${RELIC_SLOT_NAMES[ref.equipSlot]}】。`;
       }
@@ -1466,7 +1491,7 @@
       if (typeKey === 'soul' && e.soulRotTimer > 0) rawRes = Math.max(0, rawRes - 0.18);
       const effRes = Math.max(0, rawRes - p.effResPen);
       let part = rawBaseDmg * ratio * p.getTypeMult(typeKey) * critFactor * falloff * (1 - effRes);
-      if (typeKey === 'qi' && e.slowTimer > 0 && p.ultId === 'mage_b') part *= 1.25;
+      if (typeKey === 'qi' && e.slowTimer > 0 && p.ultId === 'mage_b') part *= 1.35;
       if (typeKey === 'qi' && e.slowTimer > 0 && p.slowQiBonus) part *= 1.18;
       totalDmg += part;
       if (part > maxPart) { maxPart = part; dominantType = typeKey; }
@@ -1517,11 +1542,9 @@
     }
 
     // 职业专属玩法机制触发（严格对齐 v6：每职业 1 个清晰核心机制！）
-    const pCls = Meta.getClassById(p.pathId);
-    const hasPathRole = (id) => p.pathId === id || (pCls.isCustomFused && (pCls.primaryId === id || pCls.secondaryId === id));
-    const isSwordTal = hasPathRole('dual_sword_talisman');
+    const isSwordTal = hasPathRole(p, 'dual_sword_talisman');
     // ① 符修 / 剑符双绝【符印引爆】：攻击贴符，叠满 3 层炸裂（灵55%爆炸 + 魂45%余震）！
-    if ((dominantType === 'qi' || dominantType === 'soul') && (hasPathRole('talisman') || isSwordTal) && !opts.fromTalismanPop && e.hp > 0) {
+    if ((dominantType === 'qi' || dominantType === 'soul') && (hasPathRole(p, 'talisman') || isSwordTal) && !opts.fromTalismanPop && e.hp > 0) {
       e.talismanMarks = (e.talismanMarks || 0) + 1;
       if (e.talismanMarks >= 3) {
         e.talismanMarks = 0;
@@ -1532,10 +1555,11 @@
           .forEach((oe) => applyTypedDamage(oe, 15 * REALM_SCALING[clamp(p.realmIdx, 1, 9)], { qi: 0.55, soul: 0.45 }, { status: 'burn', fromTalismanPop: true }));
       }
     }
-    // ② 剑修 / 剑符双绝【御剑】：魂/灵每命中 4 次凝 1 道神识追踪剑意飞剑（魂伤）并缩闪避CD！
-    if ((dominantType === 'soul' || dominantType === 'qi') && (hasPathRole('sword') || isSwordTal) && !opts.fromSwordIntent) {
+    // ② 剑修 / 剑符双绝【御剑】：魂/灵每命中 4 次（佩戴青莲剑佩为 3 次）凝 1 道神识追踪剑意飞剑（魂伤）并缩闪避CD！
+    if ((dominantType === 'soul' || dominantType === 'qi') && (hasPathRole(p, 'sword') || isSwordTal) && !opts.fromSwordIntent) {
       p.swordIntent += (isCrit && p.advFlags.includes('sword_adv')) ? 2 : 1;
-      if (p.swordIntent >= 4) {
+      const needIntent = p.swordCharmBoost ? 3 : 4;
+      if (p.swordIntent >= needIntent) {
         p.swordIntent = 0;
         p.dodgeCd = Math.max(0, p.dodgeCd - 0.30);
         const sa = Math.atan2(e.y - p.y, e.x - p.x);
@@ -1549,7 +1573,7 @@
       }
     }
     // ③ 魂修【蚀魂收割】：对带蚀魂且血量 < 25% 的非Boss妖兽直接处决并回血回灵！
-    if (e.hp > 0 && !e.isBoss && hasPathRole('soul_reaper') && e.soulRotTimer > 0 && e.hp < e.maxHp * 0.25) {
+    if (e.hp > 0 && !e.isBoss && hasPathRole(p, 'soul_reaper') && e.soulRotTimer > 0 && e.hp < e.maxHp * 0.25) {
       e.hp = 0;
       p.heal(p.maxHp * 0.05, false);
       p.mp = Math.min(p.maxMp, p.mp + 12);
@@ -1570,7 +1594,7 @@
       e.kbX += Math.cos(a) * opts.kb; e.kbY += Math.sin(a) * opts.kb;
     }
 
-    if (isCrit && p.advFlags.includes('sword_adv')) p.mp = Math.min(p.maxMp, p.mp + 4);
+    if (isCrit && p.advFlags.includes('sword_adv')) p.mp = Math.min(p.maxMp, p.mp + 5);
     if (isCrit && (p.advFlags.includes('sword_tal_adv') || p.fusionFlags.includes('sword_thunder')) && Math.random() < 0.35) {
       e.shockTimer = 4.0; e.slowTimer = Math.max(e.slowTimer, 1.0);
     }
@@ -1651,7 +1675,7 @@
     if (p.killMpOnKill > 0) p.mp = Math.min(p.maxMp, p.mp + p.killMpOnKill);
     if (e.soulRotTimer > 0 && p.soulKillHealPct > 0) p.heal(p.maxHp * p.soulKillHealPct, false);
     if (p.advFlags.includes('soul_adv') && e.soulRotTimer > 0) { p.heal(p.maxHp * 0.05, false); p.mp = Math.min(p.maxMp, p.mp + 10); }
-    if (p.advFlags.includes('alchemy_adv') || p.pathId === 'alchemy') {
+    if (p.advFlags.includes('alchemy_adv') || hasPathRole(p, 'alchemy')) {
       p.alchemyKillCounter += 1;
       const needK = p.divinePowers.includes('alchemy_toxic') ? 14 : (p.advFlags.includes('alchemy_adv') ? 18 : 26);
       if (p.alchemyKillCounter >= needK) {
@@ -1817,8 +1841,8 @@
   function grantManaOnWeaponHit(w, hitCount) {
     const p = G.player;
     if (p.realmIdx === 0 || hitCount <= 0) return;
-    // 体法双修【体养法】：近战命中双倍回灵 + 叠加炼体护盾！（混沌体法神通再+50%）
-    const isDualMelee = p.pathId === 'dual_body_qi' && w.category === 'melee';
+    // 体法双修【体养法】：近战命中双倍回灵 + 叠加炼体护盾！（混沌体法神通再+50%，兼容融合职业）
+    const isDualMelee = hasPathRole(p, 'dual_body_qi') && w.category === 'melee';
     const dualMult = isDualMelee ? (p.divinePowers.includes('dual_chaos') ? 2.5 : 2.0) : 1.0;
     const gain = Math.round(w.mpGain * dualMult);
     p.mp = Math.min(p.maxMp, p.mp + gain);
@@ -1848,7 +1872,7 @@
       const maxR = w.maxRange * p.rangeMult * (p.buffs.fatian > 0 ? 1.3 : 1.0);
       const optR = w.optRange * p.rangeMult;
       const isHeavy = w.visual === 'heavy_blade';
-      const sprintBonus = (p.buffs.body_sprint > 0 ? 1.2 : 1.0) * (p.advFlags.includes('body_adv') && p.shield > 0 ? 1.18 : 1.0);
+      const sprintBonus = (p.buffs.body_sprint > 0 ? 1.2 : 1.0);
       const dualBurst = p.dualEmpowered ? (p.advFlags.includes('dual_adv') ? 1.50 : 1.30) : 1.0;
       if (p.dualEmpowered) p.dualEmpowered = false;
 
@@ -1945,8 +1969,8 @@
     if (p.mp < effCost) return false;
     p.mp -= effCost;
 
-    // 体法双修【法催体】：每耗10灵回2%气血并强化下次近战+30%！
-    if (p.pathId === 'dual_body_qi' && effCost > 0) {
+    // 体法双修【法催体】：每耗10灵回2%气血并强化下次近战+30%（兼容融合职业）！
+    if (hasPathRole(p, 'dual_body_qi') && effCost > 0) {
       p.heal(p.maxHp * (effCost * 0.002), false);
       p.dualEmpowered = true;
     }
@@ -2443,7 +2467,11 @@
     el.btnChoiceClose.classList.add('hidden');
     el.choiceTag.textContent = `小境界突破 · 十阶品质（含七彩与黑·可成长）`;
     el.choiceTitle.textContent = `${REALM_NAMES[p.realmIdx]}${LAYER_CN[p.layer]} · 领悟法术或辅助秘术`;
-    el.choiceDesc.textContent = '可抽取【输出法术】、【耗灵辅助秘术（加移速/加防/回血）】与属性；重复抽到黑色技能将直接化作本源成长 +1！';
+    const SPELL_SOFT_CAP = 5;
+    const atSpellCap = p.spells.length >= SPELL_SOFT_CAP;
+    el.choiceDesc.textContent = atSpellCap
+      ? `已达 ${SPELL_SOFT_CAP} 个法术位：优先精进已有法术（避免法术过多互抢灵力）；重复抽到黑色技能将直接化作本源成长 +1！`
+      : '可抽取【输出法术】、【耗灵辅助秘术（加移速/加防/回血）】与属性；重复抽到黑色技能将直接化作本源成长 +1！';
     el.choiceExtra.classList.add('hidden');
 
     if (p.rerollsLeft > 0) {
@@ -2453,8 +2481,15 @@
 
     const clsCfg = Meta.getClassById(p.pathId);
     const matchPaths = clsCfg.isCustomFused ? [clsCfg.primaryId, clsCfg.secondaryId] : [p.pathId];
-    const exclPool = Object.values(SPELLS).filter((s) => !s.universal && matchPaths.some((mp) => s.paths.includes(mp)));
-    const uniPool = Object.values(SPELLS).filter((s) => s.universal);
+    const ownedIds = new Set(p.spells.map((s) => s.id));
+    let exclPool = Object.values(SPELLS).filter((s) => !s.universal && matchPaths.some((mp) => s.paths.includes(mp)));
+    let uniPool = Object.values(SPELLS).filter((s) => s.universal);
+    if (atSpellCap) {
+      const ownedExcl = exclPool.filter((s) => ownedIds.has(s.id));
+      const ownedUni = uniPool.filter((s) => ownedIds.has(s.id));
+      if (ownedExcl.length) exclPool = ownedExcl;
+      if (ownedUni.length) uniPool = ownedUni;
+    }
     const curRealmTier = Math.max(0, p.realmIdx - 1);
 
     const makeSpellOpt = (s) => {
@@ -3102,8 +3137,9 @@
       el.charTabBody.className = 'char-body single-col';
       const slots = [
         { key: 'treasure', name: '法宝', hint: '仙坊构筑件（唯一）+ 战斗掉落的攻/触发佩饰（可装备 1 件）' },
-        { key: 'talisman', name: '护符', hint: '玄铁护心镜/镇魂古铃（按层数）+ 掉落防御佩饰（可装备 1 件）' },
-        { key: 'spirit', name: '灵佩', hint: '聚灵玉佩/御风灵履（按层数）+ 掉落资源佩饰（可装备 1 件）' }
+        { key: 'talisman', name: '护符', hint: '玄铁护心镜/镇魂古铃（满 3 层激活圆满加成）+ 掉落防御/反应佩饰' },
+        { key: 'spirit', name: '灵佩', hint: '聚灵玉佩/御风灵履（满 3 层激活圆满加成）+ 掉落资源/传导佩饰' },
+        { key: 'charm', name: '本命', hint: '首次破境发放的职业本命佩（独立第 4 槽，不与构筑件冲突）' }
       ];
       const slotCards = slots.map((s) => {
         const eqId = p.equippedRelics[s.key];
@@ -3149,7 +3185,7 @@
       };
       el.charTabBody.innerHTML = `
         <div class="weapon-detail-card">
-          <div class="wd-head"><span class="wd-name">💠 三槽佩饰 · ${RELIC_SLOT_NAMES.treasure} / ${RELIC_SLOT_NAMES.talisman} / ${RELIC_SLOT_NAMES.spirit}</span><span class="mini-desc">佩戴才生效；法宝来自仙坊，护符/灵佩基础件按拥有层数生效</span></div>
+          <div class="wd-head"><span class="wd-name">💠 四槽佩饰 · ${RELIC_SLOT_NAMES.treasure} / ${RELIC_SLOT_NAMES.talisman} / ${RELIC_SLOT_NAMES.spirit} / ${RELIC_SLOT_NAMES.charm}</span><span class="mini-desc">佩戴才生效；本命佩独立成槽，基础件满 3 层触发圆满加成</span></div>
         </div>
         <div class="equip-grid">${slotCards}</div>
         <div class="weapon-detail-card">
@@ -3497,9 +3533,13 @@
     const rel = pending.shift();
     G.meltConfirm = false;
     p.pendingRelics = pending;
+    const oldRelicId = p.weapon.relicId;
+    if (oldRelicId === 'soul_mirror') p.soul -= 5;
+    if (oldRelicId === 'blood_curse') p.lifeSteal -= 0.05;
     p.weapon.relicId = rel.id; p.weapon.relicName = rel.name;
     if (rel.id === 'soul_mirror') p.soul += 5;
     if (rel.id === 'blood_curse') p.lifeSteal += 0.05;
+    p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp);
     SFX.awaken();
     renderForgeModal(`✨ <b>古宝熔炼成功！</b>【${rel.name}】已融入【${p.weapon.name}】！${pending.length ? `（待熔炼剩余 ×${pending.length}）` : ''}`);
     updateHud();
@@ -3578,17 +3618,18 @@
       if (p.buffs[k] > 0) p.buffs[k] = Math.max(0, p.buffs[k] - dt);
     }
 
-    // 大招持续领域型效果（青莲剑域 / 不灭血海 / 混沌雷罡体）
+    // 大招持续领域型效果（青莲剑域 / 不灭血海 / 混沌雷罡体；按大招等级、威力倍率与无瑕层数成长）
     if (p.buffs.sword_domain > 0 || p.buffs.blood_sea > 0 || p.buffs.dual_thunder > 0) {
       G.ultDomainTick = (G.ultDomainTick || 0) - dt;
       if (G.ultDomainTick <= 0) {
         G.ultDomainTick = 0.45;
         const rb = REALM_SCALING[clamp(p.realmIdx, 1, 9)];
+        const ultMult = rb * p.ultPowerMult * (1 + (p.ultLevel - 1) * 0.35 + p.perfectLayers * 0.2);
         const col = p.buffs.sword_domain > 0 ? '#4de3b2' : (p.buffs.blood_sea > 0 ? '#ef4444' : '#d58cff');
         const split = p.buffs.sword_domain > 0 ? { soul: 0.60, qi: 0.40 } : (p.buffs.blood_sea > 0 ? { phys: 0.70, qi: 0.30 } : { phys: 0.50, qi: 0.50 });
         G.slashes.push({ type: 'ring', x: p.x, y: p.y, r: 68, color: col, life: 0.16, maxLife: 0.16 });
         G.enemies.filter((e) => dist(p.x, p.y, e.x, e.y) <= 72).slice(0, 5)
-          .forEach((e) => applyTypedDamage(e, 18 * rb, split, { fromUlt: true }));
+          .forEach((e) => applyTypedDamage(e, 18 * ultMult, split, { fromUlt: true }));
       }
     }
 
@@ -4415,7 +4456,7 @@
     };
     const activeBuffs = Object.entries(p.buffs).filter(([, v]) => v > 0)
       .map(([k, v]) => `<span class="buff-pill">${buffNames[k] || k} ${v.toFixed(1)}s</span>`);
-    if (p.dualEmpowered) activeBuffs.push('<span class="buff-pill" style="border-color:#d58cff">法催体+30%</span>');
+    if (p.dualEmpowered) activeBuffs.push(`<span class="buff-pill" style="border-color:#d58cff">${p.advFlags.includes('dual_adv') ? '法催体+50%' : '法催体+30%'}</span>`);
     if (p.trialCurse) activeBuffs.push(`<span class="buff-pill curse">灰诅咒：${EXTREME_CLASS_CURSES[p.trialCurse]?.name}（出境即解）</span>`);
     el.hudBuffs.innerHTML = activeBuffs.join('');
 
