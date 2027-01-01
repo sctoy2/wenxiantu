@@ -5,8 +5,8 @@
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  const VIEW_W = 480;
-  const VIEW_H = 270;
+  let VIEW_W = 480;
+  let VIEW_H = 270;
   const ARENA_W = 960;
   const ARENA_H = 540;
 
@@ -155,6 +155,48 @@
     document.body.classList.add('touch-mode');
     if (el.btnAim) el.btnAim.textContent = '瞄准: 自动';
   }
+
+  function syncViewportSize() {
+    const ww = window.innerWidth || 480;
+    const wh = window.innerHeight || 270;
+    const mobileViewport = isTouchDevice || ww <= 900;
+    let nextW = 480;
+    let nextH = 270;
+    if (mobileViewport && ww > 0 && wh > 0) {
+      const aspect = ww / wh;
+      if (aspect < 1) {
+        // 手机竖屏：铺满全屏，人物清晰、上下视野开阔
+        nextW = 228;
+        nextH = Math.round(nextW / aspect);
+        if (nextH > ARENA_H - 16) {
+          nextH = ARENA_H - 16;
+          nextW = Math.max(160, Math.round(nextH * aspect));
+        }
+      } else {
+        // 手机横屏：铺满全屏
+        nextH = 240;
+        nextW = Math.round(nextH * aspect);
+        if (nextW > ARENA_W - 20) {
+          nextW = ARENA_W - 20;
+          nextH = Math.max(160, Math.round(nextW / aspect));
+        }
+      }
+    }
+    if (VIEW_W !== nextW || VIEW_H !== nextH || canvas.width !== nextW || canvas.height !== nextH) {
+      VIEW_W = nextW;
+      VIEW_H = nextH;
+      canvas.width = VIEW_W;
+      canvas.height = VIEW_H;
+      ctx.imageSmoothingEnabled = false;
+      if (G && G.player) {
+        G.camX = clamp(G.player.x - VIEW_W / 2, 0, Math.max(0, ARENA_W - VIEW_W));
+        G.camY = clamp(G.player.y - VIEW_H / 2, 0, Math.max(0, ARENA_H - VIEW_H));
+      }
+    }
+  }
+  syncViewportSize();
+  window.addEventListener('resize', syncViewportSize);
+  window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 120));
   let activeHallTab = 'classes';
   let activeHallClassId = 'sword';
   let fusionDraft = { primaryId: 'sword', secondaryId: 'mage', affixIds: [], name: '' };
@@ -548,7 +590,8 @@
       boss: null, bosses: [], bossTotalMaxHp: 0, trialType: null, trialThunderTimer: 0,
       bannerTimer: 0, awakenFlash: 0,
       threat: null, threatName: '', threatLayer: 0, packTimer: 0, packIndex: 0, eliteQueue: [], eliteTimer: 0,
-      camX: player.x - VIEW_W / 2, camY: player.y - VIEW_H / 2,
+      camX: clamp(player.x - VIEW_W / 2, 0, Math.max(0, ARENA_W - VIEW_W)),
+      camY: clamp(player.y - VIEW_H / 2, 0, Math.max(0, ARENA_H - VIEW_H)),
       forgeSel: { baseKind: 'normal', baseIdx: 0, embryoUid: null, material: 0, runes: [] },
       meltConfirm: false,
       normalWon: false,
@@ -3589,8 +3632,8 @@
       }
     }
 
-    const targetCamX = clamp(p.x - VIEW_W / 2, 0, ARENA_W - VIEW_W);
-    const targetCamY = clamp(p.y - VIEW_H / 2, 0, ARENA_H - VIEW_H);
+    const targetCamX = clamp(p.x - VIEW_W / 2, 0, Math.max(0, ARENA_W - VIEW_W));
+    const targetCamY = clamp(p.y - VIEW_H / 2, 0, Math.max(0, ARENA_H - VIEW_H));
     G.camX += (targetCamX - G.camX) * Math.min(1, dt * 10);
     G.camY += (targetCamY - G.camY) * Math.min(1, dt * 10);
 
@@ -4152,9 +4195,11 @@
     else if (G.trialType === 'thunder') { themeKey = 'thunder'; bg = '#0f1b2e'; grid = '#1b304d'; }
     const borderCol = G.activeRealm ? G.activeRealm.cfg.portalColor : (p.realmIdx === 0 ? '#475569' : Meta.getClassById(p.pathId).color);
     const bgImg = getBgCanvas(themeKey, bg, grid, borderCol);
-    const vx = clamp(Math.floor(G.camX - 10), 0, ARENA_W - VIEW_W);
-    const vy = clamp(Math.floor(G.camY - 10), 0, ARENA_H - VIEW_H);
-    ctx.drawImage(bgImg, vx, vy, VIEW_W, VIEW_H, vx, vy, VIEW_W, VIEW_H);
+    const vx = clamp(Math.floor(G.camX - 10), 0, Math.max(0, ARENA_W - VIEW_W));
+    const vy = clamp(Math.floor(G.camY - 10), 0, Math.max(0, ARENA_H - VIEW_H));
+    const vw = Math.min(VIEW_W + 20, ARENA_W - vx);
+    const vh = Math.min(VIEW_H + 20, ARENA_H - vy);
+    ctx.drawImage(bgImg, vx, vy, vw, vh, vx, vy, vw, vh);
 
     ctx.save();
     ctx.strokeStyle = p.weapon.category === 'melee' ? 'rgba(255, 209, 138, 0.16)' : 'rgba(89, 200, 255, 0.16)';
